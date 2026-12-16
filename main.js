@@ -1,4 +1,4 @@
-/**
+﻿/**
  * GameSS Web - 界面接线
  *
  * 对应安卓项目 HomeScreen.kt + MainScreen.kt：
@@ -27,13 +27,19 @@ import {
   scanRemoteState,
 } from './js/fs.js';
 import {
-  DIR_LOCAL,
-  DIR_REMOTE,
-  loadDirHandle,
   saveDirHandle,
+  loadTaskDirs,
+  renameTaskDirs,
+  clearTaskDirs,
+  migrateLegacyDirHandles,
   loadBaseManifest,
   saveBaseManifest,
+  deleteBaseManifest,
+  renameBaseManifest,
   loadActiveTaskId,
+  saveActiveTaskId,
+  loadTaskList,
+  saveTaskList,
 } from './js/store.js';
 import { logger, LogLevel } from './js/logger.js';
 import { pushToRemote, pullFromRemote, forceRebuild } from './js/exec.js';
@@ -51,6 +57,8 @@ const DEFAULT_TASK_ID = 'default';
 const state = {
   /** 环境检测结果 */
   env: { ok: false, isFileProtocol: false, isChromium: false, reason: '' },
+  /** 任务列表：[{ id, note? }]，id 即任务名（写入 manifest.json 的 taskId） */
+  tasks: [],
   /** @type {FileSystemDirectoryHandle|null} */
   localDir: null,
   /** @type {FileSystemDirectoryHandle|null} */
@@ -72,6 +80,15 @@ const state = {
   rebuildDialog: null,
   /** 弹窗状态：并发修改二次确认 { preferLocal } */
   concurrentConfirm: null,
+  /** 任务管理弹窗：正在操作的任务 */
+  taskManageTaskId: null,
+  /** 新建映射弹窗：临时选择的目录 */
+  createLocalDir: null,
+  createRemoteDir: null,
+  /** 重命名弹窗：目标任务 */
+  renameTaskId: null,
+  /** 删除确认弹窗：目标任务 */
+  deleteTaskId: null,
 };
 
 // ==================== DOM 引用 ====================
@@ -141,6 +158,41 @@ const dom = {
   concurrentConfirmMessage: document.getElementById('concurrent-confirm-message'),
   concurrentConfirmOk: document.getElementById('concurrent-confirm-ok'),
   concurrentConfirmCancel: document.getElementById('concurrent-confirm-cancel'),
+
+  // 任务管理
+  taskNew: document.getElementById('task-new'),
+  taskManageBtn: document.getElementById('task-manage'),
+
+  // 弹窗：任务管理
+  dialogTaskManage: document.getElementById('dialog-task-manage'),
+  taskManageEmpty: document.getElementById('task-manage-empty'),
+  taskManageList: document.getElementById('task-manage-list'),
+  taskManageNew: document.getElementById('task-manage-new'),
+  taskManageClose: document.getElementById('task-manage-close'),
+
+  // 弹窗：新建映射
+  dialogTaskCreate: document.getElementById('dialog-task-create'),
+  taskCreateLocal: document.getElementById('task-create-local'),
+  taskCreateRemote: document.getElementById('task-create-remote'),
+  taskCreatePickLocal: document.getElementById('task-create-pick-local'),
+  taskCreatePickRemote: document.getElementById('task-create-pick-remote'),
+  taskCreateName: document.getElementById('task-create-name'),
+  taskCreateError: document.getElementById('task-create-error'),
+  taskCreateConfirm: document.getElementById('task-create-confirm'),
+  taskCreateCancel: document.getElementById('task-create-cancel'),
+
+  // 弹窗：重命名
+  dialogTaskRename: document.getElementById('dialog-task-rename'),
+  taskRenameInput: document.getElementById('task-rename-input'),
+  taskRenameError: document.getElementById('task-rename-error'),
+  taskRenameConfirm: document.getElementById('task-rename-confirm'),
+  taskRenameCancel: document.getElementById('task-rename-cancel'),
+
+  // 弹窗：删除确认
+  dialogTaskDelete: document.getElementById('dialog-task-delete'),
+  taskDeleteMessage: document.getElementById('task-delete-message'),
+  taskDeleteConfirm: document.getElementById('task-delete-confirm'),
+  taskDeleteCancel: document.getElementById('task-delete-cancel'),
 };
 
 // ==================== 启动 ====================
@@ -155,7 +207,7 @@ async function boot() {
     logger.error(state.env.reason);
   }
 
-  await restoreSavedDirectories();
+  await loadTasksAndActive();
   bindEvents();
   updateTaskCard();
   updateButtons();
@@ -168,36 +220,61 @@ async function boot() {
 }
 
 /**
- * 恢复上次选择的目录。handle 存在 IndexedDB 里，
- * 但每次页面加载后权限状态会重置，需要用户点一次按钮重新授权。
+ * 读取任务列表与当前任务，并恢复该任务的两个目录 handle。
+ * handle 存在 IndexedDB 里，但每次页面加载后权限状态会重置，
+ * 需要用户点一次按钮重新授权。
  */
-async function restoreSavedDirectories() {
+async function loadTasksAndActive() {
   try {
-    const [local, remote] = await Promise.all([
-      loadDirHandle(DIR_LOCAL),
-      loadDirHandle(DIR_REMOTE),
-    ]);
+    let tasks = await loadTaskList();
     const activeTaskId = await loadActiveTaskId();
-    if (activeTaskId) state.taskId = activeTaskId;
 
-    if (local) {
-      state.localDir = local;
-      logger.debug('恢复', `已记住本地目录：${local.name}（需重新授权后才能读取）`);
+    // 旧版单任务数据迁移：旧目录 handle 是全局键（'local' / 'remote'），
+    // 搬进默认任务名下，避免升级后丢目录。
+    const legacyTaskId = activeTaskId || DEFAULT_TASK_ID;
+    await migrateLegacyDirHandles(legacyTaskId);
+
+    // 如果完全没有任务，建一个默认任务占位（沿用旧版 default，用户可以改名）
+    if (tasks.length === 0) {
+      tasks = [{ id: DEFAULT_TASK_ID }];
+      await saveTaskList(tasks);
     }
-    if (remote) {
-      state.remoteDir = remote;
-      logger.debug('恢复', `已记住远端目录：${remote.name}（需重新授权后才能读取）`);
+
+    state.tasks = tasks;
+
+    // 当前任务：优先用上次选中的，找不到就取第一个
+    const found = tasks.find((t) => t.id === activeTaskId);
+    const current = found || tasks[0];
+    state.taskId = current ? current.id : DEFAULT_TASK_ID;
+    if (current) await saveActiveTaskId(state.taskId);
+
+    await loadTaskDirsIntoState(state.taskId);
+
+    for (const task of state.tasks) {
+      logger.debug('任务', `已加载任务：${task.id}`);
     }
   } catch (err) {
-    logger.warn(`读取已保存的目录失败：${err && err.message ? err.message : err}`);
+    logger.warn(`读取任务列表失败：${err && err.message ? err.message : err}`);
   }
+}
+
+/**
+ * 把某个任务的两个目录 handle 读进 state。
+ * @param {string} taskId
+ */
+async function loadTaskDirsIntoState(taskId) {
+  const { local, remote } = await loadTaskDirs(taskId);
+  state.localDir = local || null;
+  state.remoteDir = remote || null;
+  if (local) logger.debug('恢复', `已记住本地目录：${local.name}（需重新授权后才能读取）`);
+  if (remote) logger.debug('恢复', `已记住远端目录：${remote.name}（需重新授权后才能读取）`);
 }
 
 // ==================== 事件绑定 ====================
 
 function bindEvents() {
-  dom.pickLocal.addEventListener('click', () => onPickDirectory(DIR_LOCAL));
-  dom.pickRemote.addEventListener('click', () => onPickDirectory(DIR_REMOTE));
+  dom.pickLocal.addEventListener('click', () => onPickDirectory('local'));
+  dom.pickRemote.addEventListener('click', () => onPickDirectory('remote'));
 
   dom.statusRefresh.addEventListener('click', () => {
     if (state.busy) return;
@@ -218,6 +295,29 @@ function bindEvents() {
   // 推送 / 同步
   dom.btnPush.addEventListener('click', () => runPush());
   dom.btnPull.addEventListener('click', () => runPull());
+
+  // 任务管理
+  dom.taskNew.addEventListener('click', () => openTaskCreateDialog());
+  dom.taskManageBtn.addEventListener('click', () => openTaskManageDialog());
+  dom.taskManageNew.addEventListener('click', () => {
+    hideDialog(dom.dialogTaskManage);
+    openTaskCreateDialog();
+  });
+  dom.taskManageClose.addEventListener('click', () => hideDialog(dom.dialogTaskManage));
+
+  // 新建映射弹窗
+  dom.taskCreatePickLocal.addEventListener('click', () => onPickCreateDir('local'));
+  dom.taskCreatePickRemote.addEventListener('click', () => onPickCreateDir('remote'));
+  dom.taskCreateConfirm.addEventListener('click', () => onTaskCreateConfirm());
+  dom.taskCreateCancel.addEventListener('click', () => hideDialog(dom.dialogTaskCreate));
+
+  // 重命名弹窗
+  dom.taskRenameConfirm.addEventListener('click', () => onTaskRenameConfirm());
+  dom.taskRenameCancel.addEventListener('click', () => hideDialog(dom.dialogTaskRename));
+
+  // 删除确认弹窗
+  dom.taskDeleteConfirm.addEventListener('click', () => onTaskDeleteConfirm());
+  dom.taskDeleteCancel.addEventListener('click', () => hideDialog(dom.dialogTaskDelete));
 
   // 冲突弹窗
   dom.conflictKeepRemote.addEventListener('click', () => onResolveConflict(false));
@@ -291,7 +391,7 @@ function bindEvents() {
 }
 
 /**
- * 选择目录。
+ * 为「当前任务」选择目录。
  * @param {'local'|'remote'} which
  */
 async function onPickDirectory(which) {
@@ -302,21 +402,21 @@ async function onPickDirectory(which) {
     return;
   }
 
-  const label = which === DIR_LOCAL ? '本地目录' : '远端目录';
+  const label = which === 'local' ? '本地目录' : '远端目录';
   try {
     const handle = await pickDirectory({
-      id: which === DIR_LOCAL ? 'gamess-local' : 'gamess-remote',
-      mode: which === DIR_LOCAL ? 'read' : 'readwrite',
+      id: which === 'local' ? 'gamess-local' : 'gamess-remote',
+      mode: which === 'local' ? 'read' : 'readwrite',
     });
     if (!handle) {
       logger.debug('选择', `已取消选择${label}`);
       return;
     }
 
-    if (which === DIR_LOCAL) state.localDir = handle;
+    if (which === 'local') state.localDir = handle;
     else state.remoteDir = handle;
 
-    await saveDirHandle(which, handle);
+    await saveDirHandle(which, state.taskId, handle);
     logger.debug('选择', `${label}：${handle.name}`);
 
     updateTaskCard();
@@ -327,6 +427,341 @@ async function onPickDirectory(which) {
     }
   } catch (err) {
     logger.error(`选择${label}失败：${err && err.message ? err.message : err}`);
+  }
+}
+
+// ==================== 任务管理 ====================
+//
+// 对应安卓版 HomeScreen 的「映射任务管理」弹窗与 MainScreen 的任务增删改：
+//  - 任务名 id 会写入远端 manifest.json 的 taskId，因此改名时必须同步迁移 base 快照
+//  - 每个任务各自绑定一对目录（local / remote handle），存在 IndexedDB
+
+/**
+ * 打开任务管理弹窗。
+ */
+function openTaskManageDialog() {
+  if (state.busy) return;
+  renderTaskManageList();
+  showDialog(dom.dialogTaskManage);
+}
+
+/**
+ * 渲染任务管理列表。
+ * 每一项：任务名 / 当前标记 / 三个操作按钮（切换、改名、删除）
+ */
+function renderTaskManageList() {
+  dom.taskManageList.textContent = '';
+
+  if (state.tasks.length === 0) {
+    dom.taskManageEmpty.hidden = false;
+    return;
+  }
+  dom.taskManageEmpty.hidden = true;
+
+  for (const task of state.tasks) {
+    const row = document.createElement('div');
+    row.className = 'task-manage-row';
+
+    const nameBtn = document.createElement('button');
+    nameBtn.type = 'button';
+    nameBtn.className = 'task-manage-name';
+    nameBtn.textContent = task.id + (task.id === state.taskId ? '（当前）' : '');
+    nameBtn.addEventListener('click', () => {
+      hideDialog(dom.dialogTaskManage);
+      switchTask(task.id);
+    });
+
+    const renameBtn = document.createElement('button');
+    renameBtn.type = 'button';
+    renameBtn.className = 'task-manage-action';
+    renameBtn.textContent = '改名';
+    renameBtn.addEventListener('click', () => {
+      hideDialog(dom.dialogTaskManage);
+      openTaskRenameDialog(task.id);
+    });
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'task-manage-action task-manage-delete';
+    deleteBtn.textContent = '删除';
+    deleteBtn.addEventListener('click', () => {
+      hideDialog(dom.dialogTaskManage);
+      openTaskDeleteDialog(task.id);
+    });
+
+    row.appendChild(nameBtn);
+    row.appendChild(renameBtn);
+    row.appendChild(deleteBtn);
+    dom.taskManageList.appendChild(row);
+  }
+}
+
+/**
+ * 切换当前任务。
+ * @param {string} taskId
+ */
+async function switchTask(taskId) {
+  if (state.busy) return;
+  if (!state.tasks.some((t) => t.id === taskId)) return;
+
+  state.taskId = taskId;
+  await saveActiveTaskId(taskId);
+  await loadTaskDirsIntoState(taskId);
+  state.lastInspection = null;
+
+  updateTaskCard();
+  updateButtons();
+  logger.debug('任务', `已切换到任务：${taskId}`);
+
+  if (state.localDir && state.remoteDir) {
+    await refreshStatus();
+  } else {
+    showStatusTip('当前任务的本地目录或远端目录尚未选择', LogLevel.WARN);
+  }
+}
+
+/**
+ * 校验任务名是否可用。
+ * @param {string} name
+ * @param {string|null} excludeId 改名时排除自己
+ * @returns {string} 错误信息，空串表示可用
+ */
+function validateTaskName(name, excludeId) {
+  const trimmed = name.trim();
+  if (!trimmed) return '任务名称不能为空';
+  // 任务名会作为 manifest.json 的 taskId，也作为 base 快照键的后缀，禁止路径分隔符
+  if (/[\\/:*?"<>|]/.test(trimmed)) return '任务名称不能包含 \\ / : * ? " < > | 等字符';
+  if (trimmed === '__proto__' || trimmed === 'constructor') return '该任务名称不可用';
+  if (state.tasks.some((t) => t.id === trimmed && t.id !== excludeId)) {
+    return `任务「${trimmed}」已存在`;
+  }
+  return '';
+}
+
+// ---------- 新建映射 ----------
+
+/**
+ * 打开新建映射弹窗。
+ */
+function openTaskCreateDialog() {
+  if (state.busy) return;
+  state.createLocalDir = null;
+  state.createRemoteDir = null;
+  dom.taskCreateLocal.textContent = '（未选择）';
+  dom.taskCreateRemote.textContent = '（未选择）';
+  dom.taskCreateName.value = '';
+  dom.taskCreateError.textContent = '';
+  showDialog(dom.dialogTaskCreate);
+  dom.taskCreateName.focus();
+}
+
+/**
+ * 在新建映射弹窗里选择目录（只暂存，不写 IndexedDB）。
+ * @param {'local'|'remote'} which
+ */
+async function onPickCreateDir(which) {
+  if (state.busy) return;
+  if (!state.env.ok) {
+    logger.error(state.env.reason);
+    return;
+  }
+
+  const label = which === 'local' ? '本地目录' : '远端目录';
+  try {
+    const handle = await pickDirectory({
+      id: which === 'local' ? 'gamess-local' : 'gamess-remote',
+      mode: which === 'local' ? 'read' : 'readwrite',
+    });
+    if (!handle) return;
+
+    if (which === 'local') {
+      state.createLocalDir = handle;
+      dom.taskCreateLocal.textContent = handle.name;
+    } else {
+      state.createRemoteDir = handle;
+      dom.taskCreateRemote.textContent = handle.name;
+    }
+  } catch (err) {
+    logger.error(`选择${label}失败：${err && err.message ? err.message : err}`);
+  }
+}
+
+/**
+ * 确认新建映射：校验任务名与两个目录，写入任务列表 + 目录 handle，并切换过去。
+ */
+async function onTaskCreateConfirm() {
+  if (state.busy) return;
+
+  const name = dom.taskCreateName.value.trim();
+  const error = validateTaskName(name, null);
+  if (error) {
+    dom.taskCreateError.textContent = error;
+    return;
+  }
+  if (!state.createLocalDir || !state.createRemoteDir) {
+    dom.taskCreateError.textContent = '请先选择本地目录和远端目录';
+    return;
+  }
+
+  state.busy = true;
+  updateButtons();
+  try {
+    const task = { id: name };
+    const tasks = [...state.tasks.filter((t) => t.id !== name), task];
+    await saveTaskList(tasks);
+    await Promise.all([
+      saveDirHandle('local', name, state.createLocalDir),
+      saveDirHandle('remote', name, state.createRemoteDir),
+    ]);
+    state.tasks = tasks;
+
+    hideDialog(dom.dialogTaskCreate);
+    logger.debug('任务', `已创建任务：${name}`);
+
+    state.taskId = name;
+    await saveActiveTaskId(name);
+    await loadTaskDirsIntoState(name);
+    state.lastInspection = null;
+    updateTaskCard();
+    await refreshStatus();
+  } catch (err) {
+    dom.taskCreateError.textContent = `创建失败：${err && err.message ? err.message : err}`;
+  } finally {
+    state.busy = false;
+    updateButtons();
+  }
+}
+
+// ---------- 重命名 ----------
+
+/**
+ * 打开重命名弹窗。
+ * @param {string} taskId
+ */
+function openTaskRenameDialog(taskId) {
+  if (state.busy) return;
+  state.renameTaskId = taskId;
+  dom.taskRenameInput.value = taskId;
+  dom.taskRenameError.textContent = '';
+  showDialog(dom.dialogTaskRename);
+  dom.taskRenameInput.focus();
+  dom.taskRenameInput.select();
+}
+
+/**
+ * 确认重命名：迁移 base 快照与目录 handle，任务列表同步更新。
+ * 对应安卓版 MainScreen 的 onTaskRenamed：改名必须连带迁移 base 快照，
+ * 否则新名字找不到旧基准，会被误判为「基准丢失」。
+ */
+async function onTaskRenameConfirm() {
+  if (state.busy) return;
+
+  const oldId = state.renameTaskId;
+  if (!oldId) return;
+
+  const newId = dom.taskRenameInput.value.trim();
+  const error = validateTaskName(newId, oldId);
+  if (error) {
+    dom.taskRenameError.textContent = error;
+    return;
+  }
+  if (newId === oldId) {
+    hideDialog(dom.dialogTaskRename);
+    return;
+  }
+
+  state.busy = true;
+  updateButtons();
+  try {
+    // 1. 迁移 base 快照
+    await renameBaseManifest(oldId, newId);
+    // 2. 迁移目录 handle
+    await renameTaskDirs(oldId, newId);
+    // 3. 更新任务列表
+    const tasks = state.tasks.map((t) => (t.id === oldId ? { ...t, id: newId } : t));
+    await saveTaskList(tasks);
+    state.tasks = tasks;
+
+    const wasActive = state.taskId === oldId;
+    if (wasActive) {
+      state.taskId = newId;
+      await saveActiveTaskId(newId);
+    }
+
+    hideDialog(dom.dialogTaskRename);
+    state.renameTaskId = null;
+    logger.debug('任务', `已重命名：${oldId} → ${newId}`);
+
+    updateTaskCard();
+    await refreshStatus();
+  } catch (err) {
+    dom.taskRenameError.textContent = `改名失败：${err && err.message ? err.message : err}`;
+  } finally {
+    state.busy = false;
+    updateButtons();
+  }
+}
+
+// ---------- 删除 ----------
+
+/**
+ * 打开删除确认弹窗。
+ * @param {string} taskId
+ */
+function openTaskDeleteDialog(taskId) {
+  if (state.busy) return;
+  state.deleteTaskId = taskId;
+  dom.taskDeleteMessage.textContent = `确定要删除映射任务【${taskId}】吗？此操作无法撤销。`;
+  showDialog(dom.dialogTaskDelete);
+}
+
+/**
+ * 确认删除：从任务列表、目录 handle、base 快照中移除。
+ * 若删的是当前任务，则切到第一个剩余任务；若删光了，保留一个默认任务占位。
+ */
+async function onTaskDeleteConfirm() {
+  if (state.busy) return;
+  const id = state.deleteTaskId;
+  if (!id) return;
+
+  state.busy = true;
+  updateButtons();
+  try {
+    let tasks = state.tasks.filter((t) => t.id !== id);
+    if (tasks.length === 0) {
+      tasks = [{ id: DEFAULT_TASK_ID }];
+    }
+
+    await clearTaskDirs(id);
+    await deleteBaseManifest(id);
+    await saveTaskList(tasks);
+    state.tasks = tasks;
+
+    hideDialog(dom.dialogTaskDelete);
+    state.deleteTaskId = null;
+    logger.debug('任务', `已删除任务：${id}`);
+
+    // 删除的是当前任务 → 切换
+    if (state.taskId === id) {
+      const next = tasks[0];
+      state.taskId = next.id;
+      await saveActiveTaskId(next.id);
+      await loadTaskDirsIntoState(next.id);
+      state.lastInspection = null;
+    }
+
+    updateTaskCard();
+
+    if (state.localDir && state.remoteDir) {
+      await refreshStatus();
+    } else {
+      showStatusTip('当前任务的本地目录或远端目录尚未选择', LogLevel.WARN);
+    }
+  } catch (err) {
+    dom.taskDeleteMessage.textContent = `删除失败：${err && err.message ? err.message : err}`;
+  } finally {
+    state.busy = false;
+    updateButtons();
   }
 }
 
@@ -984,6 +1419,8 @@ function updateButtons() {
   dom.btnCheck.disabled = disabled;
   dom.btnPush.disabled = disabled;
   dom.btnPull.disabled = disabled;
+  dom.taskNew.disabled = disabled;
+  dom.taskManageBtn.disabled = disabled;
   // 弹窗按钮在执行中一律禁用，避免连续点击
   const dialogButtons = [
     dom.conflictKeepRemote, dom.conflictKeepLocal, dom.conflictCancel,
@@ -991,6 +1428,10 @@ function updateButtons() {
     dom.remoteAddedSync, dom.remoteAddedDelete, dom.remoteAddedCancel,
     dom.rebuildUseLocal, dom.rebuildUseRemote, dom.rebuildCancel,
     dom.concurrentConfirmOk, dom.concurrentConfirmCancel,
+    dom.taskCreatePickLocal, dom.taskCreatePickRemote, dom.taskCreateConfirm, dom.taskCreateCancel,
+    dom.taskRenameConfirm, dom.taskRenameCancel,
+    dom.taskDeleteConfirm, dom.taskDeleteCancel,
+    dom.remoteModifiedUseRemote, dom.remoteModifiedUseLocal, dom.remoteModifiedCancel,
   ];
   for (const b of dialogButtons) { if (b) b.disabled = disabled; }
 }

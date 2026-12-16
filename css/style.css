@@ -1,4 +1,4 @@
-﻿
+
 /* 基础重置，去除多余边距 */
 * {
   box-sizing: border-box;
@@ -7,29 +7,55 @@
 body {
   margin: 0;
   padding: 16px;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   background: #fafafa;
   color: #222;
   line-height: 1.4;
 }
 
+.top {
+    position: absolute;
+    border-bottom: 1px solid #cccccc;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 58px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background-color: #eeeeeedd;
+    padding: 0 20px;
+    box-sizing: border-box;
+}
+
+.left, .right {
+    display: flex;
+    gap: 15px;
+}
+
+.left a ,.right a {
+    font-size: 16px;
+    color: #3b8dff;
+}
+
 #app {
   max-width: 900px;
-  margin: 0 auto;
+  margin: 60px auto 0 auto;
   display: flex;
   flex-direction: column;
   gap: 16px; /* 区块之间的垂直间距 */
 }
 
-/* 每个主要 section 用浅色边框和背景区分，无圆角无阴影 */
+/* 每个主要 section 用浅色边框和背景区分 */
 section {
   background: #ffffff;
   border: 1px solid #cccccc;
+  border-radius: 8px;
   padding: 16px;
 }
 
 /* 顶部任务卡片内部稍微不同 */
 #task-card {
+  border-radius: 8px;
   background: #f5f5f5;
   border: 1px solid #bbbbbb;
 }
@@ -74,23 +100,35 @@ section {
   color: #555;
 }
 
-/* 目录选择区域：按钮行，留出间距 */
-#dir-picker {
+/* 任务卡片内的「重新选择目录」按钮行 */
+#task-dir-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  justify-content: flex-start;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #cccccc;
 }
 
-/* 按钮通用简单样式——无圆角无渐变，只保留基本边框和背景 */
+/* 按钮通用简单样式 */
 button {
   padding: 6px 12px;
   font-size: 0.9rem;
+  border-radius: 32px;
   background: #eeeeee;
   border: 1px solid #999999;
   color: #222;
   cursor: pointer;
   font-family: inherit;
+}
+
+#btn-push, #btn-pull {
+  background-color: #4F98FF;
+  color: #ffffff;
+}
+
+#btn-check {
+  margin-left: auto;
 }
 
 button:hover {
@@ -105,6 +143,7 @@ button:active {
 #status-card {
   display: flex;
   align-items: center;
+  border-radius: 8px;
   gap: 12px;
   flex-wrap: wrap;
   background: #fff7e6;
@@ -126,7 +165,7 @@ button:active {
 /* 操作按钮区域 */
 #actions {
   display: flex;
-  gap: 20px;
+  gap: 8px;
   justify-content: flex-start;
   background: #ffffff;
 }
@@ -134,6 +173,7 @@ button:active {
 /* 日志面板 */
 #log-panel {
   display: flex;
+  border-radius: 8px;
   flex-direction: column;
   gap: 8px;
 }
@@ -160,6 +200,7 @@ button:active {
 }
 
 #log-box {
+  border-radius: 8px;
   background: #f0f0f0;
   border: 1px solid #cccccc;
   padding: 12px;
@@ -265,9 +306,72 @@ button:active {
   word-break: break-all;
 }
 
+/* 任务管理相关（最小结构样式） */
+#task-card-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.task-manage-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid #eeeeee;
+}
+
+.task-manage-row:last-child {
+  border-bottom: none;
+}
+
+.task-manage-name {
+  flex: 1;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  font-size: 0.95rem;
+}
+
+.task-manage-name:hover {
+  background: #f0f0f0;
+}
+
+.task-manage-action {
+  font-size: 0.8rem;
+  padding: 4px 10px;
+}
+
+.task-manage-delete {
+  color: #b00020;
+}
+
+.task-create-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.task-create-row input[type="text"] {
+  flex: 1;
+  min-width: 160px;
+  padding: 6px 8px;
+  font-size: 0.95rem;
+  font-family: inherit;
+}
+
+#task-create-error,
+#task-rename-error {
+  color: #b00020;
+  font-size: 0.85rem;
+  min-height: 1em;
+}
+
 /* 按钮在窄屏下自动换行 */
 @media (max-width: 600px) {
-  #dir-picker, #actions, .dialog-actions {
+  #task-dir-actions, #actions, .dialog-actions {
 flex-direction: column;
 align-items: stretch;
   }

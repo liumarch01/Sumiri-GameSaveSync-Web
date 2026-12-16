@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
@@ -37,13 +37,27 @@
 </head>
 <body>
 
+<!-- ==================== 顶部：标题栏 ==================== -->
+<div class="top">
+    <div class="left">
+        <a style="text-decoration: none" href="https://liumarch01.github.io/Sumiri-GameSaveSync-Web/">GameSS（网页版）</a>
+    </div>
+    <div class="right">
+        <a style="text-decoration: none" href="https://github.com/liumarch01/Sumiri-GameSaveSync-Web">Github</a>
+        <a style="text-decoration: none" href="help.html">帮助页</a>
+    </div>
+</div>
+
 <div id="app">
 
   <!-- ==================== 顶部：任务卡片 ==================== -->
   <section id="task-card">
     <div id="task-card-header">
       <span id="task-current-label">当前任务（管理）</span>
-      <button id="task-manage" type="button">切换 / 管理</button>
+      <div id="task-card-actions">
+        <button id="task-new" type="button">新建映射</button>
+        <button id="task-manage" type="button">切换 / 管理</button>
+      </div>
     </div>
 
     <div id="task-name">尚未创建任务</div>
@@ -58,13 +72,10 @@
         <span id="task-remote">（未选择）</span>
       </div>
     </div>
-  </section>
-
-  <!-- ==================== 目录选择 ==================== -->
-  <section id="dir-picker">
-    <button id="btn-pick-local" type="button">选择本地目录</button>
-    <button id="btn-pick-remote" type="button">选择远端目录</button>
-    <button id="btn-check" type="button">检测差异</button>
+    <div id="task-dir-actions">
+      <button id="btn-pick-local" type="button">重新选择本地目录</button>
+      <button id="btn-pick-remote" type="button">重新选择远端目录</button>
+    </div>
   </section>
 
   <!-- ==================== 状态提示卡 ==================== -->
@@ -78,6 +89,7 @@
   <section id="actions">
     <button id="btn-push" type="button">推送</button>
     <button id="btn-pull" type="button">同步</button>
+    <button id="btn-check" type="button">检测差异</button>
   </section>
 
   <!-- ==================== 同步实时日志 ==================== -->
@@ -95,6 +107,85 @@
     </div>
   </section>
 
+</div>
+
+<!-- ==================== 弹窗：映射任务管理 ==================== -->
+<div id="dialog-task-manage" class="dialog" hidden>
+  <div class="dialog-panel">
+    <h2 class="dialog-title">映射任务管理</h2>
+
+    <div id="task-manage-empty" class="dialog-message" hidden>当前无任何规则，请先在【文件管理】中添加映射</div>
+
+    <div id="task-manage-list" class="dialog-file-box"></div>
+
+    <div class="dialog-actions">
+      <button id="task-manage-new" type="button">新建映射</button>
+      <button id="task-manage-close" type="button">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 弹窗：新建映射 ==================== -->
+<div id="dialog-task-create" class="dialog" hidden>
+  <div class="dialog-panel">
+    <h2 class="dialog-title">新建映射</h2>
+    <p class="dialog-message">任务名会写入远端 manifest.json，请使用两个设备一致的名字。</p>
+
+    <div id="task-create-paths">
+      <div class="task-create-row">
+        <span class="path-label">本地目录：</span>
+        <span id="task-create-local">（未选择）</span>
+        <button id="task-create-pick-local" type="button">选择</button>
+      </div>
+      <div class="task-create-row">
+        <span class="path-label">远端目录：</span>
+        <span id="task-create-remote">（未选择）</span>
+        <button id="task-create-pick-remote" type="button">选择</button>
+      </div>
+    </div>
+
+    <div class="task-create-row">
+      <label class="path-label" for="task-create-name">任务名称：</label>
+      <input id="task-create-name" type="text" placeholder="如: Celeste" autocomplete="off">
+    </div>
+    <div id="task-create-error"></div>
+
+    <div class="dialog-actions">
+      <button id="task-create-confirm" type="button">确定</button>
+      <button id="task-create-cancel" type="button">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 弹窗：修改任务名称 ==================== -->
+<div id="dialog-task-rename" class="dialog" hidden>
+  <div class="dialog-panel">
+    <h2 class="dialog-title">修改任务名称</h2>
+    <p class="dialog-message">改名会同步迁移基准快照，不会丢失同步状态。</p>
+    <div class="task-create-row">
+      <label class="path-label" for="task-rename-input">新的任务名称：</label>
+      <input id="task-rename-input" type="text" autocomplete="off">
+    </div>
+    <div id="task-rename-error"></div>
+
+    <div class="dialog-actions">
+      <button id="task-rename-confirm" type="button">确定保存</button>
+      <button id="task-rename-cancel" type="button">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 弹窗：确认删除映射 ==================== -->
+<div id="dialog-task-delete" class="dialog" hidden>
+  <div class="dialog-panel">
+    <h2 class="dialog-title">确认删除映射</h2>
+    <p id="task-delete-message" class="dialog-message"></p>
+
+    <div class="dialog-actions">
+      <button id="task-delete-confirm" type="button">确定删除</button>
+      <button id="task-delete-cancel" type="button">取消</button>
+    </div>
+  </div>
 </div>
 
 <!-- ==================== 弹窗：存档冲突 ==================== -->

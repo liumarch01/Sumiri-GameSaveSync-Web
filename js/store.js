@@ -1,4 +1,4 @@
-/**
+﻿/**
  * GameSS Web - 持久化存储
  *
  * 对应安卓项目：
@@ -102,35 +102,98 @@ async function del(storeName, key) {
 
 // ==================== 目录 handle ====================
 
-/** 源目录（对应安卓版 SyncTask.localUri） */
-export const DIR_LOCAL = 'local';
-/** 远端目录（对应安卓版 remotePath，Web 版是一个目录 handle） */
-export const DIR_REMOTE = 'remote';
+/** 目录 handle 的存储键前缀：local:{taskId} / remote:{taskId} */
+const DIR_LOCAL_PREFIX = 'local:';
+const DIR_REMOTE_PREFIX = 'remote:';
+
+/** 旧版（单任务时代）使用的键，仅用于迁移 */
+const LEGACY_DIR_LOCAL = 'local';
+const LEGACY_DIR_REMOTE = 'remote';
+
+function dirKey(which, taskId) {
+  return (which === 'local' ? DIR_LOCAL_PREFIX : DIR_REMOTE_PREFIX) + taskId;
+}
 
 /**
- * 保存目录 handle。
+ * 列出某个任务的两个目录 handle。
+ * @param {string} taskId
+ * @returns {Promise<{local: FileSystemDirectoryHandle|undefined, remote: FileSystemDirectoryHandle|undefined}>}
+ */
+export async function loadTaskDirs(taskId) {
+  const [local, remote] = await Promise.all([
+    get(STORE_DIRS, dirKey('local', taskId)),
+    get(STORE_DIRS, dirKey('remote', taskId)),
+  ]);
+  return { local, remote };
+}
+
+/**
+ * 任务重命名时，把两个目录 handle 的键也一起迁移，避免丢目录绑定。
+ * @param {string} oldTaskId
+ * @param {string} newTaskId
+ */
+export async function renameTaskDirs(oldTaskId, newTaskId) {
+  for (const which of ['local', 'remote']) {
+    const value = await get(STORE_DIRS, dirKey(which, oldTaskId));
+    if (!value) continue;
+    await put(STORE_DIRS, dirKey(which, newTaskId), value);
+    await del(STORE_DIRS, dirKey(which, oldTaskId));
+  }
+}
+
+/**
+ * 删除任务时清理它的两个目录 handle。
+ * @param {string} taskId
+ */
+export async function clearTaskDirs(taskId) {
+  await Promise.all([
+    del(STORE_DIRS, dirKey('local', taskId)),
+    del(STORE_DIRS, dirKey('remote', taskId)),
+  ]);
+}
+
+/**
+ * 保存目录 handle。Web 版每个任务各自绑定一对目录，因此键里带任务名。
  * @param {'local'|'remote'} which
+ * @param {string} taskId
  * @param {FileSystemDirectoryHandle} handle
  */
-export async function saveDirHandle(which, handle) {
-  await put(STORE_DIRS, which, handle);
+export async function saveDirHandle(which, taskId, handle) {
+  await put(STORE_DIRS, dirKey(which, taskId), handle);
 }
 
 /**
  * 读取目录 handle（不保证仍有权访问，需配合 fs.ensurePermission）。
  * @param {'local'|'remote'} which
+ * @param {string} taskId
  * @returns {Promise<FileSystemDirectoryHandle|undefined>}
  */
-export async function loadDirHandle(which) {
-  return get(STORE_DIRS, which);
+export async function loadDirHandle(which, taskId) {
+  return get(STORE_DIRS, dirKey(which, taskId));
 }
 
 /**
  * 清除目录 handle。
  * @param {'local'|'remote'} which
+ * @param {string} taskId
  */
-export async function clearDirHandle(which) {
-  return del(STORE_DIRS, which);
+export async function clearDirHandle(which, taskId) {
+  return del(STORE_DIRS, dirKey(which, taskId));
+}
+
+/**
+ * 迁移旧版单任务数据：如果存在旧键（'local' / 'remote'）且新键不存在，
+ * 就把旧 handle 搬到默认任务名下。第一次运行新版本时执行一次即可。
+ * @param {string} taskId 要迁移到的任务名（通常是旧版 taskId）
+ */
+export async function migrateLegacyDirHandles(taskId) {
+  for (const [which, legacyKey] of [['local', LEGACY_DIR_LOCAL], ['remote', LEGACY_DIR_REMOTE]]) {
+    const oldValue = await get(STORE_DIRS, legacyKey);
+    if (!oldValue) continue;
+    const exists = await get(STORE_DIRS, dirKey(which, taskId));
+    if (!exists) await put(STORE_DIRS, dirKey(which, taskId), oldValue);
+    await del(STORE_DIRS, legacyKey);
+  }
 }
 
 // ==================== 任务列表 ====================
@@ -141,8 +204,7 @@ export async function clearDirHandle(which) {
  * 任务结构（对应 android SyncTask，去掉了 Web 版不需要的字段）：
  * @typedef {Object} WebTask
  * @property {string} id          任务名（两台设备一致）
- * @property {string} displayName
- * @property {string} note        备注，例如「Z 盘挂载的 SMB」
+ * @property {string} note        备注（可选），例如「电脑存档」
  *
  * @param {WebTask[]} tasks
  */
