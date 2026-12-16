@@ -1,0 +1,281 @@
+﻿
+/* 基础重置，去除多余边距 */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 16px;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  background: #fafafa;
+  color: #222;
+  line-height: 1.4;
+}
+
+#app {
+  max-width: 900px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px; /* 区块之间的垂直间距 */
+}
+
+/* 每个主要 section 用浅色边框和背景区分，无圆角无阴影 */
+section {
+  background: #ffffff;
+  border: 1px solid #cccccc;
+  padding: 16px;
+}
+
+/* 顶部任务卡片内部稍微不同 */
+#task-card {
+  background: #f5f5f5;
+  border: 1px solid #bbbbbb;
+}
+
+/* 任务卡片内标题行使用 flex 让标签和按钮分开 */
+#task-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #dddddd;
+}
+
+#task-current-label {
+  font-weight: 600;
+}
+
+#task-name {
+  font-size: 1.2rem;
+  margin: 8px 0 12px 0;
+  padding: 4px 0;
+  border-bottom: 1px dashed #aaaaaa;
+}
+
+#task-paths {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.95rem;
+}
+
+#task-local-row, #task-remote-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.path-label {
+  font-weight: 500;
+  color: #555;
+}
+
+/* 目录选择区域：按钮行，留出间距 */
+#dir-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-start;
+}
+
+/* 按钮通用简单样式——无圆角无渐变，只保留基本边框和背景 */
+button {
+  padding: 6px 12px;
+  font-size: 0.9rem;
+  background: #eeeeee;
+  border: 1px solid #999999;
+  color: #222;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+button:hover {
+  background: #dddddd;
+}
+
+button:active {
+  background: #cccccc;
+}
+
+/* 状态提示卡 */
+#status-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #fff7e6;
+  border: 1px solid #ffcc80;
+}
+
+#status-card[hidden] {
+  display: none;
+}
+
+#status-icon {
+  font-weight: bold;
+}
+
+#status-text {
+  flex: 1;
+}
+
+/* 操作按钮区域 */
+#actions {
+  display: flex;
+  gap: 20px;
+  justify-content: flex-start;
+  background: #ffffff;
+}
+
+/* 日志面板 */
+#log-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#log-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #cccccc;
+}
+
+#log-title {
+  font-weight: 600;
+}
+
+#log-debug-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+#log-box {
+  background: #f0f0f0;
+  border: 1px solid #cccccc;
+  padding: 12px;
+  max-height: 240px;
+  overflow-y: auto;
+  font-family: monospace;
+  font-size: 0.9rem;
+}
+
+#log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* 日志中每条记录可以简单区分，但我们不改变内部文本样式，只留白 */
+
+/* 弹窗基本样式：只做遮罩和方框分割 */
+.dialog {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 1000;
+}
+
+.dialog[hidden] {
+  display: none;
+}
+
+.dialog-panel {
+  background: #ffffff;
+  border: 2px solid #888888;
+  max-width: 600px;
+  width: 100%;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dialog-title {
+  margin: 0;
+  font-size: 1.3rem;
+  border-bottom: 1px solid #cccccc;
+  padding-bottom: 8px;
+}
+
+.dialog-message {
+  margin: 0;
+  color: #333;
+}
+
+.dialog-file-box {
+  background: #f9f9f9;
+  border: 1px solid #dddddd;
+  padding: 12px;
+  max-height: 200px;
+  overflow-y: auto;
+  font-size: 0.9rem;
+}
+
+.dialog-file-box > div {
+  margin-bottom: 6px;
+}
+
+#conflict-remaining {
+  font-size: 0.9rem;
+  color: #666;
+  margin-top: 4px;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #eeeeee;
+}
+
+/* 确保任何 hidden 属性都正确隐藏 */
+[hidden] {
+  display: none !important;
+}
+
+/* 小调整：remote-deleted-list, remote-added-list 也使用 dialog-file-box 样式 */
+#remote-deleted-list,
+#remote-added-list {
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+/* 防止长文本溢出 */
+#task-local, #task-remote, #conflict-path {
+  word-break: break-all;
+}
+
+/* 按钮在窄屏下自动换行 */
+@media (max-width: 600px) {
+  #dir-picker, #actions, .dialog-actions {
+flex-direction: column;
+align-items: stretch;
+  }
+  button {
+width: 100%;
+  }
+  #log-header {
+flex-direction: column;
+align-items: flex-start;
+  }
+}

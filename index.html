@@ -1,0 +1,196 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GameSS（网页版）</title>
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="shortcut icon" href="favicon.png" type="image/png">
+
+  <script type="text/javascript">
+    //在「明确不是 Chromium」或「明确是移动端」时跳转
+    //允许用 ?nojump=1 临时关闭跳转
+    (function routeByEnvironment() {
+      try {
+        var params = new URLSearchParams(window.location.search);
+        if (params.get('nojump') === '1') return;
+
+        var ua = navigator.userAgent;
+        var isChromium = /Chrome\/|Chromium\/|Edg\//.test(ua) && !/Firefox\//.test(ua);
+        var isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+
+        // 手机优先判断：手机端由 phone.html 负责（即使它也是 Chromium）
+        if (isMobile) {
+          window.location.replace('phone.html');
+          return;
+        }
+        if (!isChromium) {
+          window.location.replace('nochromium.html');
+        }
+      } catch (e) {
+        // 分流失败不影响主页面加载
+      }
+    })();
+  </script>
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ==================== 顶部：任务卡片 ==================== -->
+  <section id="task-card">
+    <div id="task-card-header">
+      <span id="task-current-label">当前任务（管理）</span>
+      <button id="task-manage" type="button">切换 / 管理</button>
+    </div>
+
+    <div id="task-name">尚未创建任务</div>
+
+    <div id="task-paths">
+      <div id="task-local-row">
+        <span class="path-label">本地目录：</span>
+        <span id="task-local">（未选择）</span>
+      </div>
+      <div id="task-remote-row">
+        <span class="path-label">远端目录：</span>
+        <span id="task-remote">（未选择）</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 目录选择 ==================== -->
+  <section id="dir-picker">
+    <button id="btn-pick-local" type="button">选择本地目录</button>
+    <button id="btn-pick-remote" type="button">选择远端目录</button>
+    <button id="btn-check" type="button">检测差异</button>
+  </section>
+
+  <!-- ==================== 状态提示卡 ==================== -->
+  <section id="status-card" hidden>
+    <span id="status-icon"></span>
+    <span id="status-text"></span>
+    <button id="status-refresh" type="button">重新检测状态</button>
+  </section>
+
+  <!-- ==================== 操作按钮 ==================== -->
+  <section id="actions">
+    <button id="btn-push" type="button">推送</button>
+    <button id="btn-pull" type="button">同步</button>
+  </section>
+
+  <!-- ==================== 同步实时日志 ==================== -->
+  <section id="log-panel">
+    <div id="log-header">
+      <span id="log-title">同步实时日志：</span>
+      <label id="log-debug-toggle">
+        <input type="checkbox" id="log-show-debug" checked>
+        显示判定细节
+      </label>
+      <button id="log-clear" type="button">清空</button>
+    </div>
+    <div id="log-box">
+      <div id="log-list"></div>
+    </div>
+  </section>
+
+</div>
+
+<!-- ==================== 弹窗：存档冲突 ==================== -->
+<div id="dialog-conflict" class="dialog" hidden>
+  <div class="dialog-panel">
+    <h2 class="dialog-title">存档冲突</h2>
+    <p class="dialog-message">以下文件本地与远端都有不同的改动，请选择要保留的版本：</p>
+
+    <div id="conflict-current" class="dialog-file-box">
+      <div id="conflict-path"></div>
+      <div id="conflict-type"></div>
+      <div id="conflict-local-info"></div>
+      <div id="conflict-remote-info"></div>
+    </div>
+    <div id="conflict-remaining"></div>
+
+    <div class="dialog-actions">
+      <button id="conflict-keep-remote" type="button">使用远端</button>
+      <button id="conflict-keep-local" type="button">保留本地</button>
+      <button id="conflict-cancel" type="button">稍后处理</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 弹窗：远端文件不存在 ==================== -->
+<div id="dialog-remote-deleted" class="dialog" hidden>
+  <div class="dialog-panel">
+    <h2 class="dialog-title">远端文件不存在</h2>
+    <p class="dialog-message">以下文件在远端已不存在。可能是您在远端主动删除，也可能是在电脑上误删/移动，请选择如何处理：</p>
+    <div id="remote-deleted-list" class="dialog-file-box"></div>
+
+    <div class="dialog-actions">
+      <button id="remote-deleted-apply" type="button">同步删除</button>
+      <button id="remote-deleted-restore" type="button">重新上传</button>
+      <button id="remote-deleted-cancel" type="button">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 弹窗：远端存在未知来源文件 ==================== -->
+<div id="dialog-remote-added" class="dialog" hidden>
+  <div class="dialog-panel">
+    <h2 class="dialog-title">远端存在未知来源文件</h2>
+    <p class="dialog-message">以下文件在远端存在，但不是通过本应用添加的（可能是在电脑上手动拷入），请选择如何处理：</p>
+    <div id="remote-added-list" class="dialog-file-box"></div>
+
+    <div class="dialog-actions">
+      <button id="remote-added-sync" type="button">同步到本地</button>
+      <button id="remote-added-delete" type="button">删除远端文件</button>
+      <button id="remote-added-cancel" type="button">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 弹窗：远端文件被外部修改 ==================== -->
+<div id="dialog-remote-modified" class="dialog" hidden>
+  <div class="dialog-panel">
+    <h2 class="dialog-title">远端文件被外部修改</h2>
+    <p class="dialog-message">以下文件在远端的大小与同步清单记录不一致，可能是在电脑上手动改过，请选择如何处理：</p>
+    <div id="remote-modified-list" class="dialog-file-box"></div>
+
+    <div class="dialog-actions">
+      <button id="remote-modified-use-remote" type="button">使用远端版本</button>
+      <button id="remote-modified-use-local" type="button">使用本地版本</button>
+      <button id="remote-modified-cancel" type="button">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 弹窗：选择基准版本 ==================== -->
+<div id="dialog-rebuild" class="dialog" hidden>
+  <div class="dialog-panel">
+    <h2 id="rebuild-title" class="dialog-title">选择基准版本</h2>
+    <p id="rebuild-message" class="dialog-message"></p>
+
+    <div class="dialog-actions">
+      <button id="rebuild-use-local" type="button">以本地为准</button>
+      <button id="rebuild-use-remote" type="button">以远端为准</button>
+      <button id="rebuild-cancel" type="button">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== 弹窗：并发修改二次确认 ==================== -->
+<div id="dialog-concurrent-confirm" class="dialog" hidden>
+  <div class="dialog-panel">
+    <h2 class="dialog-title">确认覆盖？</h2>
+    <p id="concurrent-confirm-message" class="dialog-message"></p>
+
+    <div class="dialog-actions">
+      <button id="concurrent-confirm-ok" type="button">确定覆盖</button>
+      <button id="concurrent-confirm-cancel" type="button">取消</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="main.js"></script>
+</body>
+</html>
