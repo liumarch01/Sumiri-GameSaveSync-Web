@@ -1,4 +1,4 @@
-﻿/**
+/**
  * GameSS Web - 界面接线
  *
  * 对应安卓项目 HomeScreen.kt + MainScreen.kt：
@@ -51,13 +51,13 @@ import {
 
 // ==================== 全局状态 ====================
 
-/** 当前任务名（= manifest.json 的 taskId，也 = IndexedDB 里 base 快照的键后缀） */
+/** 当前任务名（= IndexedDB 里 base 快照 / 目录 handle 的键后缀；同时会写入 manifest.json 的 taskId 字段） */
 const DEFAULT_TASK_ID = 'default';
 
 const state = {
   /** 环境检测结果 */
   env: { ok: false, isFileProtocol: false, isChromium: false, reason: '' },
-  /** 任务列表：[{ id, note? }]，id 即任务名（写入 manifest.json 的 taskId） */
+  /** 任务列表：[{ id, note? }]，id 即任务名（仅本机识别用；同步时也写进 manifest.json 的 taskId 字段，但不参与判断） */
   tasks: [],
   /** @type {FileSystemDirectoryHandle|null} */
   localDir: null,
@@ -106,7 +106,6 @@ const dom = {
   statusText: document.getElementById('status-text'),
   statusRefresh: document.getElementById('status-refresh'),
 
-  btnCheck: document.getElementById('btn-check'),
   btnPush: document.getElementById('btn-push'),
   btnPull: document.getElementById('btn-pull'),
 
@@ -216,6 +215,8 @@ async function boot() {
 
   if (state.localDir && state.remoteDir) {
     await refreshStatus();
+  } else {
+    showStatusTip('请先选择本地目录和远端目录', LogLevel.WARN);
   }
 }
 
@@ -277,11 +278,6 @@ function bindEvents() {
   dom.pickRemote.addEventListener('click', () => onPickDirectory('remote'));
 
   dom.statusRefresh.addEventListener('click', () => {
-    if (state.busy) return;
-    refreshStatus();
-  });
-
-  dom.btnCheck.addEventListener('click', () => {
     if (state.busy) return;
     refreshStatus();
   });
@@ -529,7 +525,7 @@ async function switchTask(taskId) {
 function validateTaskName(name, excludeId) {
   const trimmed = name.trim();
   if (!trimmed) return '任务名称不能为空';
-  // 任务名会作为 manifest.json 的 taskId，也作为 base 快照键的后缀，禁止路径分隔符
+  // 任务名会作为 base 快照 / 目录 handle 的存储键后缀，禁止路径分隔符
   if (/[\\/:*?"<>|]/.test(trimmed)) return '任务名称不能包含 \\ / : * ? " < > | 等字符';
   if (trimmed === '__proto__' || trimmed === 'constructor') return '该任务名称不可用';
   if (state.tasks.some((t) => t.id === trimmed && t.id !== excludeId)) {
@@ -580,6 +576,11 @@ async function onPickCreateDir(which) {
     } else {
       state.createRemoteDir = handle;
       dom.taskCreateRemote.textContent = handle.name;
+      // 任务名默认取远端文件夹名，用户可以再手动改。
+      // 只有在任务名输入框为空（用户还没填）时才自动填充，避免覆盖用户已输入的内容。
+      if (dom.taskCreateName.value.trim() === '') {
+        dom.taskCreateName.value = handle.name;
+      }
     }
   } catch (err) {
     logger.error(`选择${label}失败：${err && err.message ? err.message : err}`);
@@ -1396,7 +1397,6 @@ async function ensureRemotePermission() {
  * @param {LogLevel|string} level
  */
 function showStatusTip(text, level) {
-  dom.statusCard.hidden = false;
   dom.statusText.textContent = text;
   dom.statusIcon.textContent = level === LogLevel.SUCCESS ? '✓' : level === LogLevel.ERROR ? '✗' : 'ⓘ';
   // 级别同时挂到容器上，CSS 可以用 #status-card[data-level="error"] 之类的选择器
@@ -1416,7 +1416,6 @@ function updateButtons() {
   dom.pickLocal.disabled = disabled;
   dom.pickRemote.disabled = disabled;
   dom.statusRefresh.disabled = disabled;
-  dom.btnCheck.disabled = disabled;
   dom.btnPush.disabled = disabled;
   dom.btnPull.disabled = disabled;
   dom.taskNew.disabled = disabled;

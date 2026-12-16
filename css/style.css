@@ -74,11 +74,24 @@ section {
   font-weight: 600;
 }
 
-#task-name {
-  font-size: 1.2rem;
+#task-name-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px;
   margin: 8px 0 12px 0;
   padding: 4px 0;
   border-bottom: 1px dashed #aaaaaa;
+}
+
+#task-name-label {
+  font-weight: 600;
+  color: #555;
+}
+
+#task-name {
+  font-size: 1.2rem;
+  word-break: break-all;
 }
 
 #task-paths {
@@ -127,7 +140,7 @@ button {
   color: #ffffff;
 }
 
-#btn-check {
+#log-clear {
   margin-left: auto;
 }
 
@@ -165,9 +178,20 @@ button:active {
 /* 操作按钮区域 */
 #actions {
   display: flex;
-  gap: 8px;
-  justify-content: flex-start;
-  background: #ffffff;
+  gap: 16px;
+  justify-content: center;
+}
+
+/* 推送 / 同步：两个大按钮并排，各占一半（形状参考安卓版，颜色保持原 #4F98FF） */
+#btn-push, #btn-pull {
+  flex: 1;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  font-weight: 600;
+  border-radius: 32px;
 }
 
 /* 日志面板 */
@@ -206,7 +230,6 @@ button:active {
   padding: 12px;
   max-height: 240px;
   overflow-y: auto;
-  font-family: monospace;
   font-size: 0.9rem;
 }
 
@@ -246,6 +269,7 @@ button:active {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  border-radius: 8px;
 }
 
 .dialog-title {
@@ -267,6 +291,7 @@ button:active {
   max-height: 200px;
   overflow-y: auto;
   font-size: 0.9rem;
+  border-radius: 8px;
 }
 
 .dialog-file-box > div {
@@ -359,7 +384,6 @@ button:active {
   min-width: 160px;
   padding: 6px 8px;
   font-size: 0.95rem;
-  font-family: inherit;
 }
 
 #task-create-error,

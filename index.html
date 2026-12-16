@@ -53,14 +53,17 @@
   <!-- ==================== 顶部：任务卡片 ==================== -->
   <section id="task-card">
     <div id="task-card-header">
-      <span id="task-current-label">当前任务（管理）</span>
+      <span id="task-current-label">同步任务管理器</span>
       <div id="task-card-actions">
         <button id="task-new" type="button">新建映射</button>
         <button id="task-manage" type="button">切换 / 管理</button>
       </div>
     </div>
 
-    <div id="task-name">尚未创建任务</div>
+    <div id="task-name-row">
+      <span id="task-name-label">当前任务：</span>
+      <span id="task-name">尚未创建任务</span>
+    </div>
 
     <div id="task-paths">
       <div id="task-local-row">
@@ -79,18 +82,18 @@
   </section>
 
   <!-- ==================== 状态提示卡 ==================== -->
-  <section id="status-card" hidden>
+  <section id="status-card" data-level="info">
     <span id="status-icon"></span>
     <span id="status-text"></span>
-    <button id="status-refresh" type="button">重新检测状态</button>
+    <button id="status-refresh" type="button">重新检测</button>
   </section>
 
   <!-- ==================== 操作按钮 ==================== -->
-  <section id="actions">
+  <!-- 这两个按钮与其它卡片同级，直接放在 #app 里，不用 section 包裹 -->
+  <div id="actions">
     <button id="btn-push" type="button">推送</button>
     <button id="btn-pull" type="button">同步</button>
-    <button id="btn-check" type="button">检测差异</button>
-  </section>
+  </div>
 
   <!-- ==================== 同步实时日志 ==================== -->
   <section id="log-panel">
@@ -114,7 +117,7 @@
   <div class="dialog-panel">
     <h2 class="dialog-title">映射任务管理</h2>
 
-    <div id="task-manage-empty" class="dialog-message" hidden>当前无任何规则，请先在【文件管理】中添加映射</div>
+    <div id="task-manage-empty" class="dialog-message" hidden>当前无任何规则，请先添加映射</div>
 
     <div id="task-manage-list" class="dialog-file-box"></div>
 
@@ -129,7 +132,7 @@
 <div id="dialog-task-create" class="dialog" hidden>
   <div class="dialog-panel">
     <h2 class="dialog-title">新建映射</h2>
-    <p class="dialog-message">任务名会写入远端 manifest.json，请使用两个设备一致的名字。</p>
+    <p class="dialog-message">注意「SMB」/「WebDav」存储需要手动挂载。<a style="text-decoration: none" href="help.html">详细教程</a></p>
 
     <div id="task-create-paths">
       <div class="task-create-row">
@@ -161,15 +164,15 @@
 <div id="dialog-task-rename" class="dialog" hidden>
   <div class="dialog-panel">
     <h2 class="dialog-title">修改任务名称</h2>
-    <p class="dialog-message">改名会同步迁移基准快照，不会丢失同步状态。</p>
+    <p class="dialog-message">请输入要更改的新任务名</p>
     <div class="task-create-row">
-      <label class="path-label" for="task-rename-input">新的任务名称：</label>
+      <label class="path-label" for="task-rename-input">任务名称：</label>
       <input id="task-rename-input" type="text" autocomplete="off">
     </div>
     <div id="task-rename-error"></div>
 
     <div class="dialog-actions">
-      <button id="task-rename-confirm" type="button">确定保存</button>
+      <button id="task-rename-confirm" type="button">保存</button>
       <button id="task-rename-cancel" type="button">取消</button>
     </div>
   </div>
