@@ -1,0 +1,80 @@
+:root {
+  --svg_cloud_upload: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgaGVpZ2h0PSIyNHB4IiB3aWR0aD0iMjRweCIgZmlsbD0iIzFmMWYxZiI+PHBhdGggZD0iTTYuNSwyMHEtMi4yNywwLTMuODktMS41N1QxLDE0LjU4cTAtMS45NSAxLjE4LTMuNDdUNS4yNSw5LjE1cTAuNjMtMi4zIDIuNS0zLjcyVDEyLDRxMi45MywwIDQuOTYsMi4wNFQxOSwxMXExLjczLDAuMiAyLjg2LDEuNDlUMjMsMTUuNXEwLDEuODgtMS4zMSwzLjE5VDE4LjUsMjBIMTNxLTAuODIsMC0xLjQxLTAuNTlUMTEsMThWMTIuODVMOS40LDE0LjRMOCwxM2w0LTRsNCw0bC0xLjQsMS40TDEzLDEyLjg1VjE4aDUuNXExLjA1LDAgMS43OC0wLjczVDIxLDE1LjV0LTAuNzItMS43OFQxOC41LDEzSDE3VjExcTAtMi4wOC0xLjQ2LTMuNTRUMTIsNlE5LjkzLDYgOC40Niw3LjQ2VDcsMTFINi41cS0xLjQ1LDAtMi40NywxLjAyVDMsMTQuNXQxLjAzLDIuNDhUNi41LDE4SDl2Mkg2LjVaTTEyLDEzWiIvPjwvc3ZnPg==");
+  --svg_cloud_download: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgaGVpZ2h0PSIyNHB4IiB3aWR0aD0iMjRweCIgZmlsbD0iIzFmMWYxZiI+PHBhdGggZD0iTTYuNSwyMHEtMi4yNywwLTMuODktMS41N1QxLDE0LjU4cTAtMS45NSAxLjE4LTMuNDdUNS4yNSw5LjE1cTAuNDMtMS44IDIuMTMtMy40M1E5LjA4LDQuMSAxMSw0LjFxMC44MywwIDEuNDEsMC41OVExMyw1LjI3IDEzLDYuMXY2LjA1bDEuNi0xLjU1TDE2LDEybC00LDRMOCwxMmwxLjQtMS40TDExLDEyLjE1VjYuMVE5LjEsNi40NSA4LjA1LDcuOTRRNyw5LjQyIDcsMTFINi41cS0xLjQ1LDAtMi40NywxLjAyVDMsMTQuNXQxLjAzLDIuNDhUNi41LDE4aDEycTEuMDUsMCAxLjc4LTAuNzNUMjEsMTUuNXQtMC43Mi0xLjc4VDE4LjUsMTNIMTdWMTFxMC0xLjItMC41NS0yLjI0UTE1LjksNy43MiAxNSw3VjQuNjdxMS44NSwwLjg4IDIuOTMsMi41OVExOSw4Ljk4IDE5LDExcTEuNzMsMC4yIDIuODYsMS40OVQyMywxNS41cTAsMS44OC0xLjMxLDMuMTlUMTguNSwyMEg2LjVaTTEyLDExLjA1WiIvPjwvc3ZnPg==");
+  --svg_sync: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgaGVpZ2h0PSIyNHB4IiB3aWR0aD0iMjRweCIgZmlsbD0iIzFmMWYxZiI+PHBhdGggZD0iTTQsMjBWMThINi43NWwtMC40LTAuMzVxLTEuMy0xLjE1LTEuODMtMi42MlQ0LDEyLjA1UTQsOS4yNyA1LjY2LDcuMTFUMTAsNC4yNXYyLjFROC4yLDcgNy4xLDguNTZUNiwxMi4wNXEwLDEuMTMgMC40MywyLjE5VDcuNzUsMTYuMkw4LDE2LjQ1VjE0aDJ2Nkg0Wm0xMC0wLjI1di0yLjFxMS44LTAuNjUgMi45LTIuMjFUMTgsMTEuOTVxMC0xLjEzLTAuNDMtMi4xOVQxNi4yNSw3LjhMMTYsNy41NVYxMEgxNFY0aDZWNkgxNy4yNWwwLjQsMC4zNXExLjIyLDEuMjMgMS43OSwyLjY2VDIwLDExLjk1cTAsMi43OC0xLjY2LDQuOTRUMTQsMTkuNzVaIi8+PC9zdmc+");
+  --svg_refresh: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgaGVpZ2h0PSIyNHB4IiB3aWR0aD0iMjRweCIgZmlsbD0iIzFmMWYxZiI+PHBhdGggZD0iTTEyLDIwcS0zLjM1LDAtNS42OC0yLjMyVDQsMTJUNi4zMyw2LjMyVDEyLDRxMS43MywwIDMuMywwLjcxUTE2Ljg4LDUuNDMgMTgsNi43NVY0aDJ2N0gxM1Y5aDQuMnEtMC44LTEuNC0yLjE5LTIuMlQxMiw2UTkuNSw2IDcuNzUsNy43NVQ2LDEydDEuNzUsNC4yNVQxMiwxOHExLjkzLDAgMy40OC0xLjFUMTcuNjUsMTRoMi4xcS0wLjcsMi42NS0yLjg1LDQuMzJUMTIsMjBaIi8+PC9zdmc+");
+  --svg_: url("");
+  --svg_: url("");
+}
+
+.svg_cloud_upload {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  background-color: currentColor;
+  -webkit-mask: var(--svg_cloud_upload) no-repeat center / contain;
+  mask: var(--svg_cloud_upload) no-repeat center / contain;
+}
+
+.svg_cloud_download {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  background-color: currentColor;
+  -webkit-mask: var(--svg_cloud_download) no-repeat center / contain;
+  mask: var(--svg_cloud_download) no-repeat center / contain;
+}
+
+.svg_sync {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  background-color: currentColor;
+  -webkit-mask: var(--svg_sync) no-repeat center / contain;
+  mask: var(--svg_sync) no-repeat center / contain;
+}
+
+.svg_refresh {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  background-color: currentColor;
+  -webkit-mask: var(--svg_refresh) no-repeat center / contain;
+  mask: var(--svg_refresh) no-repeat center / contain;
+}
+
+.svg_ {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  background-color: currentColor;
+  -webkit-mask: var(--svg_) no-repeat center / contain;
+  mask: var(--svg_) no-repeat center / contain;
+}
+
+.svg_ {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  background-color: currentColor;
+  -webkit-mask: var(--svg_) no-repeat center / contain;
+  mask: var(--svg_) no-repeat center / contain;
+}
+
+.svg_ {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  background-color: currentColor;
+  -webkit-mask: var(--svg_) no-repeat center / contain;
+  mask: var(--svg_) no-repeat center / contain;
+}
+
+.svg_ {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  background-color: currentColor;
+  -webkit-mask: var(--svg_) no-repeat center / contain;
+  mask: var(--svg_) no-repeat center / contain;
+}

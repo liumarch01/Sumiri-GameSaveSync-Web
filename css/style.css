@@ -7,7 +7,7 @@
 body {
   margin: 0;
   padding: 16px;
-  background: #fafafa;
+  background: #f0f0f0;
   color: #222;
   line-height: 1.4;
 }
@@ -22,7 +22,7 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background-color: #eeeeeedd;
+    background-color: #ffffffdd;
     padding: 0 20px;
     box-sizing: border-box;
 }
@@ -47,7 +47,7 @@ body {
 
 /* 每个主要 section 用浅色边框和背景区分 */
 section {
-  background: #ffffff;
+  background: #ffffffdd;
   border: 1px solid #cccccc;
   border-radius: 8px;
   padding: 16px;
@@ -56,8 +56,8 @@ section {
 /* 顶部任务卡片内部稍微不同 */
 #task-card {
   border-radius: 8px;
-  background: #f5f5f5;
-  border: 1px solid #bbbbbb;
+  background: #ffffffdd;
+  border: 1px solid #cccccc;
 }
 
 /* 任务卡片内标题行使用 flex 让标签和按钮分开 */
@@ -72,6 +72,7 @@ section {
 
 #task-current-label {
   font-weight: 600;
+  font-size: 24px;
 }
 
 #task-name-row {
@@ -79,12 +80,12 @@ section {
   align-items: baseline;
   flex-wrap: wrap;
   gap: 4px;
-  margin: 8px 0 12px 0;
+  margin: 8px 0 5px 0;
   padding: 4px 0;
-  border-bottom: 1px dashed #aaaaaa;
 }
 
 #task-name-label {
+  font-size: 18px;
   font-weight: 600;
   color: #555;
 }
@@ -118,9 +119,8 @@ section {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 12px;
+  margin-top: 5px;
   padding-top: 10px;
-  border-top: 1px dashed #cccccc;
 }
 
 /* 按钮通用简单样式 */
@@ -135,13 +135,30 @@ button {
   font-family: inherit;
 }
 
+#status-refresh {
+  background: transparent;
+  border: none;
+  appearance: none;
+  padding: 0;
+  margin: 2px 8px 0 0;
+}
+
+
 #btn-push, #btn-pull {
   background-color: #4F98FF;
   color: #ffffff;
+  gap: 8px;
+  border: 1px solid #cccccc;
 }
 
 #log-clear {
   margin-left: auto;
+  margin-right: 12px;
+  background: transparent;
+  border: none;
+  appearance: none;
+  padding: 0;
+  color: #666666;
 }
 
 button:hover {
@@ -153,14 +170,24 @@ button:active {
 }
 
 /* 状态提示卡 */
+#status-card-error {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #ffbbaa;
+  border: 1px solid #ff4000;
+}
+
 #status-card {
   display: flex;
   align-items: center;
   border-radius: 8px;
   gap: 12px;
   flex-wrap: wrap;
-  background: #fff7e6;
-  border: 1px solid #ffcc80;
+  background: #ffffffdd;
+  border: 1px solid #cccccc;
 }
 
 #status-card[hidden] {
@@ -208,11 +235,11 @@ button:active {
   align-items: center;
   gap: 16px;
   padding-bottom: 6px;
-  border-bottom: 1px solid #cccccc;
 }
 
 #log-title {
   font-weight: 600;
+  font-size: 20px;
 }
 
 #log-debug-toggle {
@@ -228,7 +255,7 @@ button:active {
   background: #f0f0f0;
   border: 1px solid #cccccc;
   padding: 12px;
-  max-height: 240px;
+  height: 180px;
   overflow-y: auto;
   font-size: 0.9rem;
 }
@@ -248,6 +275,7 @@ button:active {
   left: 0;
   width: 100%;
   height: 100%;
+  border-radius: 16px;
   background: rgba(0, 0, 0, 0.3);
   display: flex;
   align-items: center;
@@ -262,7 +290,7 @@ button:active {
 
 .dialog-panel {
   background: #ffffff;
-  border: 2px solid #888888;
+  border: 1px solid #888888;
   max-width: 600px;
   width: 100%;
   padding: 20px;

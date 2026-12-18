@@ -211,9 +211,11 @@ async function boot() {
   updateTaskCard();
   updateButtons();
 
-  logger.info('准备就绪！可在【文件管理&映射】中添加更多游戏存档映射喵~');
+  logger.info('准备就绪！可在【同步任务管理器】中添加更多游戏存档映射喵~');
 
-  if (state.localDir && state.remoteDir) {
+  if (state.tasks.length === 0) {
+    showStatusTip('尚未创建任务，请先新建映射', LogLevel.INFO);
+  } else if (state.localDir && state.remoteDir) {
     await refreshStatus();
   } else {
     showStatusTip('请先选择本地目录和远端目录', LogLevel.WARN);
@@ -235,19 +237,21 @@ async function loadTasksAndActive() {
     const legacyTaskId = activeTaskId || DEFAULT_TASK_ID;
     await migrateLegacyDirHandles(legacyTaskId);
 
-    // 如果完全没有任务，建一个默认任务占位（沿用旧版 default，用户可以改名）
-    if (tasks.length === 0) {
-      tasks = [{ id: DEFAULT_TASK_ID }];
-      await saveTaskList(tasks);
-    }
-
     state.tasks = tasks;
+
+    // 没有任务时保持空状态：不自动创建占位任务
+    if (tasks.length === 0) {
+      state.taskId = '';
+      state.localDir = null;
+      state.remoteDir = null;
+      return;
+    }
 
     // 当前任务：优先用上次选中的，找不到就取第一个
     const found = tasks.find((t) => t.id === activeTaskId);
     const current = found || tasks[0];
-    state.taskId = current ? current.id : DEFAULT_TASK_ID;
-    if (current) await saveActiveTaskId(state.taskId);
+    state.taskId = current.id;
+    await saveActiveTaskId(state.taskId);
 
     await loadTaskDirsIntoState(state.taskId);
 
@@ -393,6 +397,11 @@ function bindEvents() {
 async function onPickDirectory(which) {
   if (state.busy) return;
 
+  if (!state.taskId) {
+    showStatusTip('请先新建映射，再选择目录', LogLevel.WARN);
+    return;
+  }
+
   if (!state.env.ok) {
     logger.error(state.env.reason);
     return;
@@ -413,7 +422,7 @@ async function onPickDirectory(which) {
     else state.remoteDir = handle;
 
     await saveDirHandle(which, state.taskId, handle);
-    logger.debug('选择', `${label}：${handle.name}`);
+    logger.debug('选择', `${label}：${dirDisplayText(which, handle)}`);
 
     updateTaskCard();
     updateButtons();
@@ -470,7 +479,7 @@ function renderTaskManageList() {
     const renameBtn = document.createElement('button');
     renameBtn.type = 'button';
     renameBtn.className = 'task-manage-action';
-    renameBtn.textContent = '改名';
+    renameBtn.textContent = '重命名';
     renameBtn.addEventListener('click', () => {
       hideDialog(dom.dialogTaskManage);
       openTaskRenameDialog(task.id);
@@ -696,7 +705,7 @@ async function onTaskRenameConfirm() {
     updateTaskCard();
     await refreshStatus();
   } catch (err) {
-    dom.taskRenameError.textContent = `改名失败：${err && err.message ? err.message : err}`;
+    dom.taskRenameError.textContent = `重命名失败：${err && err.message ? err.message : err}`;
   } finally {
     state.busy = false;
     updateButtons();
@@ -712,13 +721,13 @@ async function onTaskRenameConfirm() {
 function openTaskDeleteDialog(taskId) {
   if (state.busy) return;
   state.deleteTaskId = taskId;
-  dom.taskDeleteMessage.textContent = `确定要删除映射任务【${taskId}】吗？此操作无法撤销。`;
+  dom.taskDeleteMessage.textContent = `确定要删除映射任务【${taskId}】吗？此操作无法撤销！`;
   showDialog(dom.dialogTaskDelete);
 }
 
 /**
  * 确认删除：从任务列表、目录 handle、base 快照中移除。
- * 若删的是当前任务，则切到第一个剩余任务；若删光了，保留一个默认任务占位。
+ * 若删的是当前任务，则切到第一个剩余任务；若删光了，则回到空状态（不保留占位任务）。
  */
 async function onTaskDeleteConfirm() {
   if (state.busy) return;
@@ -728,10 +737,7 @@ async function onTaskDeleteConfirm() {
   state.busy = true;
   updateButtons();
   try {
-    let tasks = state.tasks.filter((t) => t.id !== id);
-    if (tasks.length === 0) {
-      tasks = [{ id: DEFAULT_TASK_ID }];
-    }
+    const tasks = state.tasks.filter((t) => t.id !== id);
 
     await clearTaskDirs(id);
     await deleteBaseManifest(id);
@@ -742,18 +748,27 @@ async function onTaskDeleteConfirm() {
     state.deleteTaskId = null;
     logger.debug('任务', `已删除任务：${id}`);
 
-    // 删除的是当前任务 → 切换
+    // 删除的是当前任务 → 切到剩余的第一个；如果删光了则回到空状态
     if (state.taskId === id) {
       const next = tasks[0];
-      state.taskId = next.id;
-      await saveActiveTaskId(next.id);
-      await loadTaskDirsIntoState(next.id);
+      if (next) {
+        state.taskId = next.id;
+        await saveActiveTaskId(next.id);
+        await loadTaskDirsIntoState(next.id);
+      } else {
+        state.taskId = '';
+        state.localDir = null;
+        state.remoteDir = null;
+        await saveActiveTaskId('');
+      }
       state.lastInspection = null;
     }
 
     updateTaskCard();
 
-    if (state.localDir && state.remoteDir) {
+    if (state.tasks.length === 0) {
+      showStatusTip('尚未创建任务，请先新建映射', LogLevel.INFO);
+    } else if (state.localDir && state.remoteDir) {
       await refreshStatus();
     } else {
       showStatusTip('当前任务的本地目录或远端目录尚未选择', LogLevel.WARN);
@@ -774,6 +789,11 @@ async function onTaskDeleteConfirm() {
  */
 async function refreshStatus() {
   if (state.busy) return;
+
+  if (!state.taskId) {
+    showStatusTip('尚未创建任务，请先新建映射', LogLevel.INFO);
+    return;
+  }
 
   if (!state.localDir || !state.remoteDir) {
     showStatusTip('请先选择本地目录和远端目录', LogLevel.WARN);
@@ -1003,6 +1023,11 @@ function decisionLabel(decision) {
  */
 async function runExecution(direction) {
   if (state.busy) return;
+
+  if (!state.taskId) {
+    showStatusTip('尚未创建任务，请先新建映射', LogLevel.INFO);
+    return;
+  }
 
   if (!state.localDir || !state.remoteDir) {
     showStatusTip('请先选择本地目录和远端目录', LogLevel.WARN);
@@ -1398,24 +1423,45 @@ async function ensureRemotePermission() {
  */
 function showStatusTip(text, level) {
   dom.statusText.textContent = text;
-  dom.statusIcon.textContent = level === LogLevel.SUCCESS ? '✓' : level === LogLevel.ERROR ? '✗' : 'ⓘ';
-  // 级别同时挂到容器上，CSS 可以用 #status-card[data-level="error"] 之类的选择器
+  const isError = level === LogLevel.ERROR;
+  dom.statusIcon.textContent = level === LogLevel.SUCCESS ? '✓' : isError ? '✗' : 'ⓘ';
+  // 只有报错才切换成红色配色；正常 / 信息 / 成功都用默认的白色
+  if (isError) dom.statusCard.id = 'status-card-error';
+  else dom.statusCard.id = 'status-card';
   dom.statusCard.dataset.level = level;
 }
 
 /** 更新任务卡片上的目录名 */
 function updateTaskCard() {
-  dom.taskName.textContent = state.taskId;
-  dom.taskLocal.textContent = state.localDir ? state.localDir.name : '（未选择）';
-  dom.taskRemote.textContent = state.remoteDir ? state.remoteDir.name : '（未选择）';
+  dom.taskName.textContent = state.taskId || '尚未创建任务';
+  dom.taskLocal.textContent = dirDisplayText('local', state.localDir);
+  dom.taskRemote.textContent = dirDisplayText('remote', state.remoteDir);
 }
 
-/** 忙碌时禁用所有会产生副作用的按钮 */
+/**
+ * 把目录显示成可读的文本。
+ *
+ * File System Access API 不暴露父级目录，handle.name 只有最后一级
+ * （选 D:\Administrator\Desktop\测试 只会得到 "测试"）。
+ * 这是浏览器的安全限制，没有合法办法绕过；
+ * 需要显示完整路径只能由用户主动提供（例如一个可选的备注字段），
+ * 这里先用 handle.name。
+ *
+ * @param {string} which 'local' | 'remote'
+ * @param {FileSystemDirectoryHandle|null} dir
+ * @returns {string}
+ */
+function dirDisplayText(which, dir) {
+  if (!dir) return '（未选择）';
+  return dir.name;
+}/** 忙碌时禁用所有会产生副作用的按钮 */
 function updateButtons() {
   const disabled = state.busy;
-  dom.pickLocal.disabled = disabled;
-  dom.pickRemote.disabled = disabled;
-  dom.statusRefresh.disabled = disabled;
+  // 没有当前任务时，目录相关的操作无意义
+  const noTask = !state.taskId;
+  dom.pickLocal.disabled = disabled || noTask;
+  dom.pickRemote.disabled = disabled || noTask;
+  dom.statusRefresh.disabled = disabled || noTask;
   dom.btnPush.disabled = disabled;
   dom.btnPull.disabled = disabled;
   dom.taskNew.disabled = disabled;
