@@ -286,7 +286,8 @@ function bindEvents() {
     refreshStatus();
   });
 
-  dom.logShowDebug.addEventListener('change', () => {
+  // index.html 中该开关可能被注释掉（不存在此元素），用可选链避免启动时报错
+  dom.logShowDebug?.addEventListener('change', () => {
     logger.setShowDebug(dom.logShowDebug.checked);
   });
 
@@ -297,7 +298,8 @@ function bindEvents() {
   dom.btnPull.addEventListener('click', () => runPull());
 
   // 任务管理
-  dom.taskNew.addEventListener('click', () => openTaskCreateDialog());
+  // 「新建映射」按钮可能被注释掉，入口在任务管理弹窗里也有一个
+  dom.taskNew?.addEventListener('click', () => openTaskCreateDialog());
   dom.taskManageBtn.addEventListener('click', () => openTaskManageDialog());
   dom.taskManageNew.addEventListener('click', () => {
     hideDialog(dom.dialogTaskManage);
@@ -1464,7 +1466,7 @@ function updateButtons() {
   dom.statusRefresh.disabled = disabled || noTask;
   dom.btnPush.disabled = disabled;
   dom.btnPull.disabled = disabled;
-  dom.taskNew.disabled = disabled;
+  if (dom.taskNew) dom.taskNew.disabled = disabled;
   dom.taskManageBtn.disabled = disabled;
   // 弹窗按钮在执行中一律禁用，避免连续点击
   const dialogButtons = [
